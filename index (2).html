@@ -1,0 +1,2647 @@
+<!DOCTYPE html> 
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>无限构境 - 3D方块建造</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            overflow: hidden;
+            background: #0a0a12;
+            color: #e0e0ff;
+            height: 100vh;
+            user-select: none;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            filter: blur(1.5px);
+            image-rendering: pixelated;
+        }
+        
+        /* 坐标显示 */
+        .coord-display {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(20, 20, 35, 0.85);
+            backdrop-filter: blur(5px);
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            z-index: 50;
+            border: 1px solid rgba(80, 100, 150, 0.3);
+            min-width: 200px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .coord-value {
+            color: #8af;
+            font-weight: 600;
+        }
+        
+        /* 移动控制区域 */
+        .movement-controls {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            z-index: 60;
+        }
+        
+        .movement-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 8px;
+            width: 180px;
+            height: 180px;
+        }
+        
+        .movement-btn {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            background: rgba(30, 30, 50, 0.7);
+            border: 2px solid rgba(100, 120, 180, 0.5);
+            color: #a0c0ff;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+            transition: all 0.1s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .movement-btn:active {
+            transform: scale(0.9);
+            background: rgba(50, 70, 100, 0.9);
+            border-color: rgba(140, 160, 220, 0.7);
+        }
+        
+        .up-down-controls {
+            position: absolute;
+            right: 20px;
+            bottom: 100px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 60;
+        }
+        
+        .vertical-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(30, 30, 50, 0.7);
+            border: 2px solid rgba(100, 180, 100, 0.6);
+            color: #a0ffa0;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+            transition: all 0.1s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .vertical-btn:active {
+            transform: scale(0.9);
+            background: rgba(50, 70, 100, 0.9);
+        }
+        
+        /* 底部指令输入框 */
+        .bottom-command-input {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 70;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .bottom-input {
+            flex: 1;
+            padding: 12px 16px;
+            background: rgba(20, 20, 35, 0.85);
+            border: 1px solid rgba(80, 100, 150, 0.5);
+            border-radius: 12px;
+            color: white;
+            font-size: 14px;
+            backdrop-filter: blur(5px);
+        }
+        
+        .bottom-input:focus {
+            outline: none;
+            border-color: #6688ff;
+        }
+        
+        .bottom-send-btn {
+            padding: 0 20px;
+            background: linear-gradient(135deg, #4a6fff, #3366ff);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-width: 60px;
+        }
+        
+        .bottom-send-btn:active {
+            transform: scale(0.95);
+            background: linear-gradient(135deg, #3a5fef, #2255ee);
+        }
+        
+        /* 控制面板 */
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(20, 20, 35, 0.92);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 16px;
+            width: 320px;
+            max-width: 85vw;
+            max-height: 80vh;
+            overflow-y: auto;
+            transition: all 0.3s ease;
+            z-index: 100;
+            border: 1px solid rgba(80, 100, 150, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            cursor: move;
+        }
+        
+        .panel-collapsed {
+            transform: translateX(calc(100% - 50px));
+            opacity: 0.7;
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(80, 100, 150, 0.3);
+            cursor: default;
+        }
+        
+        .panel-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #b0c0ff;
+        }
+        
+        .panel-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .panel-btn {
+            background: rgba(40, 40, 60, 0.7);
+            border: 1px solid rgba(80, 100, 150, 0.3);
+            border-radius: 6px;
+            color: #aaa;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .panel-btn:active {
+            background: rgba(60, 60, 80, 0.9);
+        }
+        
+        /* 选项卡 */
+        .panel-tabs {
+            display: flex;
+            margin-bottom: 16px;
+            border-bottom: 1px solid rgba(80, 100, 150, 0.3);
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 10px 0;
+            background: none;
+            border: none;
+            color: #8899cc;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab-btn.active {
+            color: #a0b0ff;
+            border-bottom-color: #6688ff;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* 颜色控制 */
+        .color-controls {
+            margin-bottom: 20px;
+        }
+        
+        .current-color-display {
+            width: 100%;
+            height: 50px;
+            border-radius: 10px;
+            margin: 12px 0;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .color-slider {
+            margin: 12px 0;
+        }
+        
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        
+        .slider-label {
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .slider-value {
+            font-size: 13px;
+            color: #8af;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 8px;
+            border-radius: 10px;
+            min-width: 40px;
+            text-align: center;
+        }
+        
+        .slider-container {
+            position: relative;
+            height: 30px;
+            display: flex;
+            align-items: center;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            background: linear-gradient(to right, #200, #f00);
+            border-radius: 4px;
+            outline: none;
+        }
+        
+        #gSlider {
+            background: linear-gradient(to right, #020, #0f0);
+        }
+        
+        #bSlider {
+            background: linear-gradient(to right, #002, #00f);
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fff;
+            border: 2px solid #aaa;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .color-presets {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 6px;
+            margin-top: 16px;
+        }
+        
+        .color-preset {
+            aspect-ratio: 1;
+            border-radius: 6px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        
+        .color-preset:active {
+            transform: scale(0.9);
+        }
+        
+        /* 消息和指令系统 */
+        .message-container {
+            background: rgba(10, 10, 20, 0.7);
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 16px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .message {
+            font-size: 12px;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(80, 100, 150, 0.2);
+            word-break: break-word;
+        }
+        
+        .message-system {
+            color: #8af;
+        }
+        
+        .message-player {
+            color: #afa;
+        }
+        
+        .message-error {
+            color: #f88;
+        }
+        
+        .input-group {
+            display: flex;
+            margin-top: 12px;
+            gap: 8px;
+        }
+        
+        .command-input {
+            flex: 1;
+            padding: 10px 12px;
+            background: rgba(30, 30, 50, 0.7);
+            border: 1px solid rgba(80, 100, 150, 0.5);
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+        }
+        
+        .command-input:focus {
+            outline: none;
+            border-color: #6688ff;
+        }
+        
+        .send-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #4a6fff, #3366ff);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .send-btn:active {
+            transform: scale(0.95);
+            background: linear-gradient(135deg, #3a5fef, #2255ee);
+        }
+        
+        /* 操作按钮 */
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            padding: 12px;
+            background: linear-gradient(135deg, rgba(60, 80, 120, 0.8), rgba(40, 60, 100, 0.9));
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn:active {
+            transform: scale(0.95);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4a6fff, #3366ff);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, rgba(180, 60, 60, 0.8), rgba(160, 40, 40, 0.9));
+        }
+        
+        /* 显示控制 */
+        .display-controls {
+            margin: 20px 0;
+        }
+        
+        .control-group {
+            background: rgba(30, 30, 50, 0.3);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .group-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #a0b0ff;
+        }
+        
+        .control-row {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+        
+        .control-label {
+            flex: 1;
+            font-size: 13px;
+        }
+        
+        .control-input {
+            width: 70px;
+            padding: 8px;
+            background: rgba(20, 20, 40, 0.7);
+            border: 1px solid rgba(80, 100, 150, 0.5);
+            border-radius: 6px;
+            color: white;
+            font-size: 13px;
+            text-align: center;
+        }
+        
+        
+        /* 加载界面 */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a12, #1a1a2e);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(100, 120, 200, 0.3);
+            border-radius: 50%;
+            border-top-color: #6688ff;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            font-size: 18px;
+            color: #a0b0ff;
+        }
+        
+        /* 性能显示 */
+        .performance-display {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 20, 35, 0.7);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #8899cc;
+            z-index: 50;
+        }
+        
+        /* 操作提示 */
+        .hint {
+            position: absolute;
+            top: 80px;
+            left: 15px;
+            background: rgba(20, 20, 35, 0.7);
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 12px;
+            color: #a0c0ff;
+            z-index: 50;
+            max-width: 250px;
+        }
+        
+        /* 拖动句柄 */
+        .drag-handle {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            right: 5px;
+            height: 20px;
+            border-radius: 5px;
+            background: rgba(100, 120, 180, 0.2);
+            cursor: move;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            .control-panel {
+                width: 280px;
+                padding: 12px;
+            }
+            
+            .coord-display {
+                font-size: 12px;
+                padding: 10px 12px;
+                min-width: 150px;
+            }
+            
+            .movement-grid {
+                width: 150px;
+                height: 150px;
+            }
+            
+            .vertical-btn {
+                width: 70px;
+                height: 70px;
+            }
+            
+            .bottom-command-input {
+                bottom: 15px;
+                left: 15px;
+                right: 15px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .movement-grid {
+                width: 130px;
+                height: 130px;
+            }
+            
+            .vertical-btn {
+                width: 60px;
+                height: 60px;
+            }
+            
+            .up-down-controls {
+                right: 10px;
+                bottom: 90px;
+            }
+            
+            .movement-controls {
+                left: 10px;
+                bottom: 90px;
+            }
+            
+            .bottom-command-input {
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+            }
+            
+            .bottom-send-btn {
+                padding: 0 15px;
+                min-width: 50px;
+            }
+        }
+        
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(30, 30, 50, 0.3);
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(80, 100, 150, 0.6);
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 120, 180, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载界面 -->
+    <div id="loadingScreen" class="loading-screen">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">加载游戏中...</div>
+    </div>
+    
+    <div id="gameContainer">
+        <!-- 坐标显示 -->
+        <div class="coord-display" id="coordDisplay">
+            坐标: <span class="coord-value" id="coordValue">(0.00, 0.00, 0.00)</span><br>
+            方块: <span class="coord-value" id="blockCount">1</span><br>
+            内存: <span class="coord-value" id="memoryUsage">0.00 MB</span>
+        </div>
+        
+        <!-- 操作提示 -->
+        <div class="hint" id="hint">
+            点击放置方块，长按移除方块<br>
+            拖动面板可移动位置
+        </div>
+        
+        <!-- 性能显示 -->
+        <div class="performance-display" id="performanceDisplay">
+            FPS: <span id="fpsCounter">60</span> | 方块: <span id="blockCount2">1</span>
+        </div>
+        
+        <!-- 移动控制按钮 (前后左右四个独立按钮) -->
+        <div class="movement-controls">
+            <div class="movement-grid">
+                <div></div>
+                <button class="movement-btn" id="forwardBtn">↑</button>
+                <div></div>
+                <button class="movement-btn" id="leftBtn">←</button>
+                <button class="movement-btn" id="stopBtn">○</button>
+                <button class="movement-btn" id="rightBtn">→</button>
+                <div></div>
+                <button class="movement-btn" id="backwardBtn">↓</button>
+                <div></div>
+            </div>
+        </div>
+        
+        <!-- 上下控制按钮 -->
+        <div class="up-down-controls">
+            <button class="vertical-btn" id="upBtn">↑</button>
+            <button class="vertical-btn" id="downBtn">↓</button>
+        </div>
+        
+        <!-- 底部指令输入框 -->
+        <div class="bottom-command-input">
+            <input type="text" class="bottom-input" id="bottomCommandInput" placeholder="输入指令 (如: /help, /tp 10 5 10, /togglepanel)">
+            <button class="bottom-send-btn" id="bottomSendButton">发送</button>
+        </div>
+        
+        <!-- 主控制面板 (可拖动) -->
+        <div id="mainPanel" class="control-panel">
+            <div class="drag-handle"></div>
+            <div class="panel-header">
+                <div class="panel-title">控制面板</div>
+                <div class="panel-controls">
+                    <div class="panel-btn" id="minimizeBtn">—</div>
+                    <div class="panel-btn" id="closePanelBtn">×</div>
+                </div>
+            </div>
+            
+            <!-- 选项卡 -->
+            <div class="panel-tabs">
+                <button class="tab-btn active" data-tab="colorTab">颜色</button>
+                <button class="tab-btn" data-tab="displayTab">显示</button>
+                <button class="tab-btn" data-tab="chatTab">聊天</button>
+            </div>
+            
+            <!-- 颜色控制标签页 -->
+            <div id="colorTab" class="tab-content active">
+                <div class="color-controls">
+                    <div class="current-color-display" id="currentColorDisplay"></div>
+                    
+                    <div class="color-slider">
+                        <div class="slider-header">
+                            <span class="slider-label">红色 (R)</span>
+                            <span class="slider-value" id="rValue">0</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" min="0" max="255" value="0" class="slider" id="rSlider">
+                        </div>
+                    </div>
+                    
+                    <div class="color-slider">
+                        <div class="slider-header">
+                            <span class="slider-label">绿色 (G)</span>
+                            <span class="slider-value" id="gValue">0</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" min="0" max="255" value="0" class="slider" id="gSlider">
+                        </div>
+                    </div>
+                    
+                    <div class="color-slider">
+                        <div class="slider-header">
+                            <span class="slider-label">蓝色 (B)</span>
+                            <span class="slider-value" id="bValue">0</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" min="0" max="255" value="0" class="slider" id="bSlider">
+                        </div>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn" id="randomColor">随机颜色</button>
+                        <button class="btn" id="resetColor">重置黑色</button>
+                    </div>
+                    
+                    <div class="group-title" style="margin-top: 20px;">预设颜色</div>
+                    <div class="color-presets" id="colorPresets">
+                        <!-- 预设颜色将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 显示控制标签页 -->
+            <div id="displayTab" class="tab-content">
+                <div class="display-controls">
+                    <div class="control-group">
+                        <div class="group-title">视野控制</div>
+                        <div class="control-row">
+                            <span class="control-label">视野范围</span>
+                            <input type="number" min="30" max="120" value="75" class="control-input" id="fovInput">
+                        </div>
+                        <div class="control-row">
+                            <span class="control-label">渲染距离</span>
+                            <input type="number" min="10" max="200" value="50" class="control-input" id="renderDistance">
+                        </div>
+                        <div class="control-row">
+                            <span class="control-label">移动速度</span>
+                            <input type="number" min="1" max="20" value="5" step="0.5" class="control-input" id="moveSpeed">
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <div class="group-title">画面效果</div>
+                        <div class="control-row">
+                            <span class="control-label">模糊强度</span>
+                            <input type="range" min="0" max="5" value="1.5" step="0.5" class="slider" id="blurSlider" style="flex: 1; margin-left: 10px;">
+                        </div>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" id="resetView">重置视角</button>
+                        <button class="btn btn-danger" id="clearAll">清空世界</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 聊天标签页 -->
+            <div id="chatTab" class="tab-content">
+                <div class="message-container" id="messageContainer">
+                    <div class="message message-system">欢迎来到《无限构境》！</div>
+                    <div class="message message-system">输入 /help 查看可用指令</div>
+                </div>
+                
+                <div class="input-group">
+                    <input type="text" class="command-input" id="commandInput" placeholder="输入消息或指令...">
+                    <button class="send-btn" id="sendButton">发送</button>
+                </div>
+                
+                <div class="group-title" style="margin-top: 20px;">常用指令</div>
+                <div style="font-size: 12px; color: #8899cc; margin-top: 8px;">
+                    <div>/tp x y z - 传送到坐标</div>
+                    <div>/goto 0 0 0 - 返回中心</div>
+                    <div>/time day|night - 切换时间</div>
+                    <div>/clear - 清空所有方块</div>
+                    <div>/togglepanel - 切换控制面板</div>
+                    <div>/fov 值 - 设置视野范围(30-120)</div>
+<div>/look 水平 垂直 - 设置视角角度(如: /look 45 20)</div>
+<div>/look - 显示当前视角角度</div>
+<div>/lookreset - 重置视角到水平方向</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Three.js库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+
+<!-- +++ 新增：Three.js加载器扩展 +++ -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/ColladaLoader.js"></script>
+<!-- +++ 新增结束 +++ -->
+
+
+
+
+
+<!-- MOD文件 -->
+    <script src="shape_mod.js"></script>
+<!-- 引力物理MOD -->
+<script src="gravity_physics_mod.js"></script>
+<script src="black_hole_mod.js"></script>  <!-- 新增黑洞MOD -->
+//<script src="ai_assistant_mod.js"></script>  <!-- 新增AI助手MOD -->
+//<script src="ai_auto_chat_mod.js"></script>  <!-- 新增：AI自对话扩展MOD -->
+//<script src="ai_vision_mod.js"></script>         <!-- 新增：AI视觉扩展MOD -->
+<!-- 新增：平行宇宙AI扩展MOD -->
+//<script src="ai_multiverse_mod.js"></script>
+<!-- 在现有的MOD引用之后添加 -->
+//<script src="terrain_generator_mod.js"></script>
+<!-- 在现有MOD之后添加 -->
+//<script src="ai_knowledge_growth_mod.js"></script>
+<!-- 在现有MOD引用之后添加 -->
+<script src="crosshair_mod.js"></script>
+<!-- 在现有MOD引用之后添加 -->
+<script src="memory_optimization_mod.js"></script>
+<!-- +++ 新增：距离加载优化MOD +++ -->
+<script src="distance_loading_mod.js"></script>
+<!-- +++ 新增结束 +++ -->
+<!-- +++ 新增：内存清理MOD +++ -->
+<script src="memory_cleanup_mod.js"></script>
+<!-- +++ 新增结束 +++ -->
+<!-- +++ 新增：3D模型导入MOD +++ -->
+<script src="model_import_mod.js"></script>
+<!-- +++ 新增结束 +++ -->
+<!-- 在现有MOD引用之后添加 -->
+<script src="geometry_factory_mod.js"></script>
+<!-- 在现有MOD引用之后添加 -->
+<script src="txtmod_loader.js"></script>
+
+
+    <script>
+        // 游戏主对象
+        const InfiniteWorld = {
+            // Three.js核心对象
+            scene: null,
+            camera: null,
+            renderer: null,
+            raycaster: null,
+            mouse: new THREE.Vector2(),
+            
+           // 生成一个指定宽度、长度、高度和颜色的平面（可指定中心点）
+generatePlane: function(width, length, height = 0, centerX = 0, centerZ = 0) {
+    // 1. 验证参数，保护性能
+    if (this.planeGeneration.isGenerating) {
+        this.addMessage("系统", "已有平面正在生成，请等待完成。");
+        return false;
+    }
+    
+    const maxSize = this.planeConfig.maxInitialSize;
+    if (width > maxSize || length > maxSize) {
+        this.addMessage("系统", `出于性能考虑，单次生成的平面边长不能超过 ${maxSize}。`);
+        this.addMessage("系统", `请考虑分多次生成，或先尝试较小尺寸（如 200x200）。`);
+        return false;
+    }
+    
+    const totalBlocks = width * length;
+    if (totalBlocks > 100000) { // 进一步限制总方块数
+        this.addMessage("系统", `警告：本次将生成 ${totalBlocks.toLocaleString()} 个方块，可能导致卡顿。`);
+        if (!confirm(`确认要生成 ${totalBlocks.toLocaleString()} 个方块吗？这可能会导致浏览器卡顿。`)) {
+            return false;
+        }
+    }
+    
+    this.addMessage("系统", `开始生成平面 ${width}×${length}，中心位于 (${centerX}, ${height}, ${centerZ})...`);
+    
+    // 2. 计算起始坐标
+    const startX = centerX - Math.floor(width / 2);
+    const startZ = centerZ - Math.floor(length / 2);
+    
+    // 3. 设置生成状态
+    this.planeGeneration.isGenerating = true;
+    this.planeGeneration.totalPlanes = totalBlocks;
+    let generated = 0;
+    
+    // 4. 分块生成函数
+    const generateChunk = (chunkStartX, chunkStartZ, chunkWidth, chunkLength) => {
+        for (let x = 0; x < chunkWidth; x++) {
+            for (let z = 0; z < chunkLength; z++) {
+                const blockX = chunkStartX + x;
+                const blockZ = chunkStartZ + z;
+                // 检查是否已存在该位置的方块（避免重复生成）
+                const key = `${blockX},${height},${blockZ}`;
+                if (!this.blocks.has(key)) {
+                    this.addBlock(blockX, height, blockZ);
+                    generated++;
+                }
+            }
+        }
+        
+        // 更新进度
+        if (generated % 1000 === 0 || generated === totalBlocks) {
+            const percent = ((generated / totalBlocks) * 100).toFixed(1);
+            document.getElementById('blockCount').textContent = this.blockCount;
+            this.updateMemoryUsage();
+            this.addMessage("系统", `生成进度: ${generated}/${totalBlocks} (${percent}%)`, true);
+        }
+    };
+    
+    // 5. 使用分块策略生成整个平面
+    const chunkSize = this.planeConfig.chunkSize;
+    let currentX = startX;
+    let currentZ = startZ;
+    let remainingWidth = width;
+    let remainingLength = length;
+    
+    const generateNextChunk = () => {
+        if (!this.planeGeneration.isGenerating) {
+            this.addMessage("系统", "平面生成被用户中止。");
+            return;
+        }
+        
+        const chunkWidth = Math.min(chunkSize, remainingWidth);
+        const chunkLength = Math.min(chunkSize, remainingLength);
+        
+        generateChunk(currentX, currentZ, chunkWidth, chunkLength);
+        
+        // 移动到下一个块
+        currentX += chunkWidth;
+        if (currentX >= startX + width) {
+            currentX = startX;
+            currentZ += chunkLength;
+        }
+        
+        remainingWidth = width - (currentX - startX);
+        remainingLength = length - (currentZ - startZ);
+        
+        // 检查是否完成
+        if (remainingLength <= 0) {
+            this.planeGeneration.isGenerating = false;
+            this.addMessage("系统", `平面生成完成！共添加了 ${generated} 个方块。`);
+            this.addMessage("系统", `当前总方块数: ${this.blockCount}，可使用 /clearcircle 清理特定区域。`);
+            return;
+        }
+        
+        // 安排生成下一个块
+        if (this.planeConfig.generationDelay > 0) {
+            setTimeout(generateNextChunk, this.planeConfig.generationDelay);
+        } else {
+            requestAnimationFrame(generateNextChunk);
+        }
+    };
+    
+    // 6. 开始生成
+    this.planeGeneration.currentTask = generateNextChunk;
+    generateNextChunk();
+    
+    return true;
+},
+
+// 停止生成
+stopGeneration: function() {
+    if (this.planeGeneration.isGenerating) {
+        this.planeGeneration.isGenerating = false;
+        this.addMessage("系统", "已停止平面生成任务。");
+        return true;
+    }
+    return false;
+},
+
+// 生成圆形平面（另一种选择）
+generateCircle: function(radius, height = 0, centerX = 0, centerZ = 0) {
+    // 参数验证类似上面...
+    const diameter = radius * 2 + 1;
+    if (diameter > this.planeConfig.maxInitialSize) {
+        this.addMessage("系统", `出于性能考虑，圆形直径不能超过 ${this.planeConfig.maxInitialSize}。`);
+        return false;
+    }
+    
+    this.addMessage("系统", `开始生成圆形平面，半径 ${radius}，中心 (${centerX}, ${height}, ${centerZ})...`);
+    
+    // 计算圆内所有点并分块生成（实现类似，略）
+    // ...
+},
+
+// 清理特定区域的方块（避免误删整个地图）
+clearRectangle: function(startX, startZ, width, length, height = 0) {
+    // 实现清理指定矩形区域的方法
+    // ...
+},
+
+            
+            // 游戏状态
+            isInitialized: false,
+            isPointerLocked: false,
+            isTouchDevice: 'ontouchstart' in window || navigator.maxTouchPoints > 0,
+            
+            // 游戏数据
+            blocks: new Map(), // 存储所有方块
+            blockCount: 1, // 方块数量
+            currentColor: { r: 0, g: 0, b: 0 }, // 当前颜色
+            
+            // 移动控制
+            moveState: {
+                forward: false,
+                backward: false,
+                left: false,
+                right: false,
+                up: false,
+                down: false
+            },
+            
+            // 面板拖动状态
+            panelDragging: false,
+            panelOffset: { x: 0, y: 0 },
+            
+            // 配置
+            config: {
+                moveSpeed: 5.0,
+                lookSensitivity: 0.002,
+                renderDistance: 50,
+                fov: 75,
+                blurStrength: 1.5,
+                blockSize: 1
+            },
+            
+           // 在 InfiniteWorld 对象的适当位置添加，例如在 config: 之后
+// 平面生成配置
+planeConfig: {
+    maxInitialSize: 500, // 初始允许生成的最大边长
+    chunkSize: 50,       // 每帧生成的块大小
+    generationDelay: 0,  // 块之间的生成延迟(毫秒)，0为使用requestAnimationFrame
+},
+// 平面生成状态
+planeGeneration: {
+    isGenerating: false,
+    currentTask: null,
+    totalPlanes: 0,
+},
+
+            
+            // 性能监控
+            performance: {
+                fps: 60,
+                frameCount: 0,
+                lastTime: performance.now()
+            },
+            
+            // 消息系统
+            messages: [],
+            maxMessages: 50,
+            
+            // 初始化游戏
+            init: function() {
+                this.initThreeJS();
+                this.initScene();
+                this.initCamera();
+                this.initRenderer();
+                this.initControls();
+                this.initUI();
+                this.createInitialBlock();
+                this.initMessageSystem();
+                this.initPresetColors();
+                this.initPanelDrag();
+                
+                // 隐藏加载界面
+                document.getElementById('loadingScreen').style.display = 'none';
+                
+                this.isInitialized = true;
+                this.animate();
+                
+                // 添加欢迎消息
+                this.addMessage("系统", "游戏加载完成！使用方向键移动，点击放置方块，长按移除方块。");
+            },
+            
+            // 初始化Three.js
+            initThreeJS: function() {
+                this.scene = new THREE.Scene();
+                
+                // 添加雾效
+                this.scene.fog = new THREE.Fog(0x0a0a1a, 10, this.config.renderDistance);
+            },
+            
+            // 初始化场景
+            initScene: function() {
+                // 增强的环境光 - 提供基础照明
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+this.scene.add(ambientLight);
+
+// 增强的主平行光 (模拟太阳) - 改为暖色调
+const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+mainLight.position.set(15, 30, 10);
+mainLight.castShadow = false; // 保持关闭阴影以提升性能
+this.scene.add(mainLight);
+
+// 添加辅助平行光 (模拟天空光/环境反射) - 冷色调
+const fillLight = new THREE.DirectionalLight(0xccddff, 0.4);
+fillLight.position.set(-10, 20, -5);
+this.scene.add(fillLight);
+
+// 添加点光源作为补充环境光
+const pointLight = new THREE.PointLight(0xffaa66, 0.5, 50);
+pointLight.position.set(0, 15, 0);
+this.scene.add(pointLight);
+
+// 可选：添加半球光模拟天空和地面反射
+const hemisphereLight = new THREE.HemisphereLight(0x4488ff, 0x224422, 0.2);
+this.scene.add(hemisphereLight);
+
+                
+                // 初始化光线投射
+                this.raycaster = new THREE.Raycaster();
+            },
+            
+            // 初始化相机
+            initCamera: function() {
+                const aspect = window.innerWidth / window.innerHeight;
+                this.camera = new THREE.PerspectiveCamera(this.config.fov, aspect, 0.1, 1000);
+                this.camera.position.set(5, 5, 5);
+                this.camera.lookAt(0, 0, 0);
+            },
+            
+            // 初始化渲染器
+            initRenderer: function() {
+                this.renderer = new THREE.WebGLRenderer({ 
+                    antialias: false,
+                    alpha: true,
+                    powerPreference: "high-performance"
+                });
+                
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // 限制像素比以获得模糊效果
+                this.renderer.setClearColor(0x0a0a12, 1);
+                
+                // 将渲染器添加到页面
+                document.getElementById('gameContainer').prepend(this.renderer.domElement);
+                
+                // 应用初始模糊
+                this.updateBlurEffect();
+            },
+            
+            // 初始化控制
+            initControls: function() {
+                // 窗口大小变化
+                window.addEventListener('resize', this.onWindowResize.bind(this));
+                
+                // 鼠标事件
+                this.renderer.domElement.addEventListener('click', this.onCanvasClick.bind(this));
+                this.renderer.domElement.addEventListener('contextmenu', this.onCanvasRightClick.bind(this));
+                this.renderer.domElement.addEventListener('mousedown', this.onMouseDown.bind(this));
+                this.renderer.domElement.addEventListener('mouseup', this.onMouseUp.bind(this));
+                this.renderer.domElement.addEventListener('mousemove', this.onMouseMove.bind(this));
+                
+                // 触摸事件
+                this.renderer.domElement.addEventListener('touchstart', this.onTouchStart.bind(this), { passive: false });
+                this.renderer.domElement.addEventListener('touchmove', this.onTouchMove.bind(this), { passive: false });
+                this.renderer.domElement.addEventListener('touchend', this.onTouchEnd.bind(this));
+                
+                // 键盘事件
+                document.addEventListener('keydown', this.onKeyDown.bind(this));
+                document.addEventListener('keyup', this.onKeyUp.bind(this));
+                
+                // 指针锁定
+                document.addEventListener('pointerlockchange', this.onPointerLockChange.bind(this));
+                
+                // 防止默认触摸动作
+                document.addEventListener('touchmove', function(e) {
+                    if (e.target === this.renderer.domElement) {
+                        e.preventDefault();
+                    }
+                }.bind(this), { passive: false });
+            },
+            
+            // 初始化UI
+            initUI: function() {
+                // 颜色滑块
+                const rSlider = document.getElementById('rSlider');
+                const gSlider = document.getElementById('gSlider');
+                const bSlider = document.getElementById('bSlider');
+                
+                const updateColor = () => {
+                    this.currentColor.r = parseInt(rSlider.value);
+                    this.currentColor.g = parseInt(gSlider.value);
+                    this.currentColor.b = parseInt(bSlider.value);
+                    
+                    document.getElementById('rValue').textContent = this.currentColor.r;
+                    document.getElementById('gValue').textContent = this.currentColor.g;
+                    document.getElementById('bValue').textContent = this.currentColor.b;
+                    
+                    const colorStr = `rgb(${this.currentColor.r}, ${this.currentColor.g}, ${this.currentColor.b})`;
+                    document.getElementById('currentColorDisplay').style.backgroundColor = colorStr;
+                };
+                
+                rSlider.addEventListener('input', updateColor);
+                gSlider.addEventListener('input', updateColor);
+                bSlider.addEventListener('input', updateColor);
+                
+                // 随机颜色按钮
+                document.getElementById('randomColor').addEventListener('click', () => {
+                    this.currentColor.r = Math.floor(Math.random() * 256);
+                    this.currentColor.g = Math.floor(Math.random() * 256);
+                    this.currentColor.b = Math.floor(Math.random() * 256);
+                    
+                    rSlider.value = this.currentColor.r;
+                    gSlider.value = this.currentColor.g;
+                    bSlider.value = this.currentColor.b;
+                    
+                    updateColor();
+                });
+                
+                // 重置颜色按钮
+                document.getElementById('resetColor').addEventListener('click', () => {
+                    this.currentColor = { r: 0, g: 0, b: 0 };
+                    rSlider.value = 0;
+                    gSlider.value = 0;
+                    bSlider.value = 0;
+                    updateColor();
+                });
+                
+                // 初始化颜色显示
+                updateColor();
+                
+                // 显示控制
+                document.getElementById('fovInput').addEventListener('change', (e) => {
+                    this.config.fov = Math.max(30, Math.min(120, parseInt(e.target.value)));
+                    this.camera.fov = this.config.fov;
+                    this.camera.updateProjectionMatrix();
+                });
+                
+                document.getElementById('renderDistance').addEventListener('change', (e) => {
+                    this.config.renderDistance = Math.max(10, Math.min(200, parseInt(e.target.value)));
+                    this.scene.fog.far = this.config.renderDistance;
+                });
+                
+                document.getElementById('moveSpeed').addEventListener('change', (e) => {
+                    this.config.moveSpeed = Math.max(1, Math.min(20, parseFloat(e.target.value)));
+                });
+                
+                document.getElementById('blurSlider').addEventListener('input', (e) => {
+                    this.config.blurStrength = parseFloat(e.target.value);
+                    this.updateBlurEffect();
+                });
+                
+                // 重置视角按钮
+                document.getElementById('resetView').addEventListener('click', () => {
+                    this.camera.position.set(5, 5, 5);
+                    this.camera.lookAt(0, 0, 0);
+                });
+                
+                // 清空世界按钮
+                document.getElementById('clearAll').addEventListener('click', () => {
+                    this.executeCommand('/clear');
+                });
+                
+                // 面板控制按钮
+                document.getElementById('minimizeBtn').addEventListener('click', () => {
+                    this.toggleControlPanel();
+                });
+                
+                document.getElementById('closePanelBtn').addEventListener('click', () => {
+                    const panel = document.getElementById('mainPanel');
+                    panel.classList.add('panel-collapsed');
+                });
+                
+                // 选项卡切换
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tabId = btn.getAttribute('data-tab');
+                        
+                        // 移除所有活动的标签页
+                        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                        
+                        // 激活当前标签页
+                        btn.classList.add('active');
+                        document.getElementById(tabId).classList.add('active');
+                    });
+                });
+                
+                // 移动控制按钮事件
+                const movementButtons = ['forwardBtn', 'backwardBtn', 'leftBtn', 'rightBtn', 'upBtn', 'downBtn', 'stopBtn'];
+                
+                movementButtons.forEach(btnId => {
+                    const btn = document.getElementById(btnId);
+                    
+                    btn.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        this.handleMovementButton(btnId, true);
+                    });
+                    
+                    btn.addEventListener('touchend', (e) => {
+                        e.preventDefault();
+                        this.handleMovementButton(btnId, false);
+                    });
+                    
+                    btn.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        this.handleMovementButton(btnId, true);
+                    });
+                    
+                    btn.addEventListener('mouseup', (e) => {
+                        e.preventDefault();
+                        this.handleMovementButton(btnId, false);
+                    });
+                    
+                    btn.addEventListener('mouseleave', (e) => {
+                        this.handleMovementButton(btnId, false);
+                    });
+                });
+                
+                // 面板内消息发送
+                document.getElementById('sendButton').addEventListener('click', () => {
+                    this.sendMessageFromPanel();
+                });
+                
+                document.getElementById('commandInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.sendMessageFromPanel();
+                    }
+                });
+                
+                // 底部指令输入发送
+                document.getElementById('bottomSendButton').addEventListener('click', () => {
+                    this.sendMessageFromBottom();
+                });
+                
+                document.getElementById('bottomCommandInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.sendMessageFromBottom();
+                    }
+                });
+                
+                // 性能监控
+                setInterval(() => {
+                    document.getElementById('fpsCounter').textContent = Math.round(this.performance.fps);
+                    document.getElementById('blockCount2').textContent = this.blockCount;
+                }, 1000);
+            },
+            
+            // 初始化预设颜色
+            initPresetColors: function() {
+                const presetsContainer = document.getElementById('colorPresets');
+                const presetColors = [
+                    // 基本颜色
+                    '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF',
+                    '#FFFFFF', '#000000', '#808080', '#C0C0C0',
+                    
+                    // 红色系
+                    '#FF3333', '#FF6666', '#FF9999', '#CC0000', '#990000',
+                    
+                    // 绿色系
+                    '#33FF33', '#66FF66', '#99FF99', '#00CC00', '#009900',
+                    
+                    // 蓝色系
+                    '#3333FF', '#6666FF', '#9999FF', '#0000CC', '#000099',
+                    
+                    // 其他
+                    '#FF9900', '#FF66CC', '#66FFCC', '#9966FF', '#FFCC00'
+                ];
+                
+                presetColors.forEach(color => {
+                    const preset = document.createElement('div');
+                    preset.className = 'color-preset';
+                    preset.style.backgroundColor = color;
+                    preset.addEventListener('click', () => {
+                        const rgb = this.hexToRgb(color);
+                        this.currentColor = rgb;
+                        
+                        document.getElementById('rSlider').value = rgb.r;
+                        document.getElementById('gSlider').value = rgb.g;
+                        document.getElementById('bSlider').value = rgb.b;
+                        
+                        document.getElementById('rValue').textContent = rgb.r;
+                        document.getElementById('gValue').textContent = rgb.g;
+                        document.getElementById('bValue').textContent = rgb.b;
+                        
+                        document.getElementById('currentColorDisplay').style.backgroundColor = color;
+                    });
+                    presetsContainer.appendChild(preset);
+                });
+            },
+            
+            // 初始化消息系统
+            initMessageSystem: function() {
+                // 添加初始消息
+                this.addMessage("系统", "输入 /help 查看所有可用指令");
+            },
+            
+            // 初始化面板拖动
+            initPanelDrag: function() {
+                const panel = document.getElementById('mainPanel');
+                const dragHandle = panel.querySelector('.drag-handle');
+                const panelHeader = panel.querySelector('.panel-header');
+                
+                let isDragging = false;
+                let dragStartX = 0;
+                let dragStartY = 0;
+                let panelStartX = 0;
+                let panelStartY = 0;
+                
+                const startDrag = (e) => {
+                    e.preventDefault();
+                    isDragging = true;
+                    
+                    if (e.type === 'touchstart') {
+                        dragStartX = e.touches[0].clientX;
+                        dragStartY = e.touches[0].clientY;
+                    } else {
+                        dragStartX = e.clientX;
+                        dragStartY = e.clientY;
+                    }
+                    
+                    const rect = panel.getBoundingClientRect();
+                    panelStartX = rect.left;
+                    panelStartY = rect.top;
+                    
+                    // 确保面板在最前面
+                    panel.style.zIndex = '200';
+                    
+                    // 添加事件监听
+                    document.addEventListener('mousemove', doDrag);
+                    document.addEventListener('touchmove', doDrag, { passive: false });
+                    document.addEventListener('mouseup', stopDrag);
+                    document.addEventListener('touchend', stopDrag);
+                };
+                
+                const doDrag = (e) => {
+                    if (!isDragging) return;
+                    e.preventDefault();
+                    
+                    let clientX, clientY;
+                    
+                    if (e.type === 'touchmove') {
+                        clientX = e.touches[0].clientX;
+                        clientY = e.touches[0].clientY;
+                    } else {
+                        clientX = e.clientX;
+                        clientY = e.clientY;
+                    }
+                    
+                    const deltaX = clientX - dragStartX;
+                    const deltaY = clientY - dragStartY;
+                    
+                    let newX = panelStartX + deltaX;
+                    let newY = panelStartY + deltaY;
+                    
+                    // 限制面板在视口内
+                    const maxX = window.innerWidth - panel.offsetWidth;
+                    const maxY = window.innerHeight - panel.offsetHeight;
+                    
+                    newX = Math.max(0, Math.min(newX, maxX));
+                    newY = Math.max(0, Math.min(newY, maxY));
+                    
+                    panel.style.left = `${newX}px`;
+                    panel.style.top = `${newY}px`;
+                    panel.style.right = 'auto';
+                };
+                
+                const stopDrag = () => {
+                    isDragging = false;
+                    
+                    // 恢复z-index
+                    panel.style.zIndex = '100';
+                    
+                    // 移除事件监听
+                    document.removeEventListener('mousemove', doDrag);
+                    document.removeEventListener('touchmove', doDrag);
+                    document.removeEventListener('mouseup', stopDrag);
+                    document.removeEventListener('touchend', stopDrag);
+                };
+                
+                // 添加拖动事件到拖动句柄和面板头部
+                dragHandle.addEventListener('mousedown', startDrag);
+                dragHandle.addEventListener('touchstart', startDrag, { passive: false });
+                
+                // 也可以从面板头部拖动
+                panelHeader.addEventListener('mousedown', startDrag);
+                panelHeader.addEventListener('touchstart', startDrag, { passive: false });
+            },
+            
+            // 十六进制颜色转RGB
+            hexToRgb: function(hex) {
+                const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+                return result ? {
+                    r: parseInt(result[1], 16),
+                    g: parseInt(result[2], 16),
+                    b: parseInt(result[3], 16)
+                } : { r: 0, g: 0, b: 0 };
+            },
+            
+            // 处理移动按钮
+            handleMovementButton: function(buttonId, isPressed) {
+                switch(buttonId) {
+                    case 'forwardBtn':
+                        this.moveState.forward = isPressed;
+                        break;
+                    case 'backwardBtn':
+                        this.moveState.backward = isPressed;
+                        break;
+                    case 'leftBtn':
+                        this.moveState.left = isPressed;
+                        break;
+                    case 'rightBtn':
+                        this.moveState.right = isPressed;
+                        break;
+                    case 'upBtn':
+                        this.moveState.up = isPressed;
+                        break;
+                    case 'downBtn':
+                        this.moveState.down = isPressed;
+                        break;
+                    case 'stopBtn':
+                        // 停止所有移动
+                        this.moveState.forward = false;
+                        this.moveState.backward = false;
+                        this.moveState.left = false;
+                        this.moveState.right = false;
+                        this.moveState.up = false;
+                        this.moveState.down = false;
+                        break;
+                }
+            },
+            
+            // 切换控制面板
+            toggleControlPanel: function() {
+                const panel = document.getElementById('mainPanel');
+                panel.classList.toggle('panel-collapsed');
+            },
+            
+            // 更新模糊效果
+            updateBlurEffect: function() {
+                const canvas = this.renderer.domElement;
+                canvas.style.filter = `blur(${this.config.blurStrength}px)`;
+            },
+            
+            // 创建初始方块
+            createInitialBlock: function() {
+                this.addBlock(0, 0, 0);
+            },
+            
+            // 添加方块
+            addBlock: function(x, y, z) {
+                const key = `${x},${y},${z}`;
+                
+                // 检查方块是否已存在
+                if (this.blocks.has(key)) return false;
+                
+                // 创建方块几何体
+                const geometry = new THREE.BoxGeometry(this.config.blockSize, this.config.blockSize, this.config.blockSize);
+                
+                // 创建材质
+                const color = new THREE.Color(
+                    this.currentColor.r / 255,
+                    this.currentColor.g / 255,
+                    this.currentColor.b / 255
+                );
+// 使用 Phong 材质以获得更好的光影效果（高光反射）
+const material = new THREE.MeshPhongMaterial({ 
+    color,
+    shininess: 30,      // 高光亮度
+    specular: 0x222222  // 高光颜色
+});
+ 
+                // 创建网格
+                const cube = new THREE.Mesh(geometry, material);
+                cube.position.set(x, y, z);
+                cube.userData = { x, y, z }; // 保存坐标信息
+                
+                // 添加到场景
+                this.scene.add(cube);
+                
+                // 保存到Map
+                this.blocks.set(key, cube);
+                this.blockCount = this.blocks.size;
+                
+                // 更新UI
+                document.getElementById('blockCount').textContent = this.blockCount;
+                this.updateMemoryUsage(); // 添加方块后更新内存显示
+                
+                return true;
+            },
+            
+            // 移除方块
+            removeBlock: function(x, y, z) {
+                const key = `${x},${y},${z}`;
+                
+                if (this.blocks.has(key)) {
+                    const cube = this.blocks.get(key);
+                    
+                    // 不能移除初始方块
+                    if (x === 0 && y === 0 && z === 0) {
+                        this.addMessage("系统", "不能移除初始方块！");
+                        return false;
+                    }
+                    
+                    this.scene.remove(cube);
+                    
+                    // 释放几何体和材质
+                    cube.geometry.dispose();
+                    cube.material.dispose();
+                    
+                    this.blocks.delete(key);
+                    this.blockCount = this.blocks.size;
+                    
+                    // 更新UI
+                    document.getElementById('blockCount').textContent = this.blockCount;
+                    this.updateMemoryUsage(); // 移除方块后更新内存显示
+                    
+                    return true;
+                }
+                
+                return false;
+            },
+            
+            // 清空所有方块
+            clearAllBlocks: function() {
+                for (const [key, cube] of this.blocks) {
+                    this.scene.remove(cube);
+                    cube.geometry.dispose();
+                    cube.material.dispose();
+                }
+                
+                this.blocks.clear();
+                this.createInitialBlock();
+                this.blockCount = 1;
+                
+                // 更新UI
+                document.getElementById('blockCount').textContent = this.blockCount;
+                this.updateMemoryUsage(); // 清空方块后更新内存显示
+                
+                this.addMessage("系统", "已清空所有方块！");
+                
+                return true;
+            },
+            
+            // 获取视线指向的方块
+            getTargetBlock: function() {
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                
+                // 获取所有方块的数组
+                const blocksArray = Array.from(this.blocks.values());
+                const intersects = this.raycaster.intersectObjects(blocksArray);
+                
+                if (intersects.length > 0) {
+                    return intersects[0];
+                }
+                
+                return null;
+            },
+            
+            // 获取放置方块的位置
+            getPlacePosition: function(intersect) {
+                if (!intersect) return null;
+                
+                // 获取交点法线
+                const normal = intersect.face.normal;
+                
+                // 获取方块位置
+                const blockPos = intersect.object.position;
+                
+                // 计算新方块位置
+                const newX = Math.round(blockPos.x + normal.x);
+                const newY = Math.round(blockPos.y + normal.y);
+                const newZ = Math.round(blockPos.z + normal.z);
+                
+                return { x: newX, y: newY, z: newZ };
+            },
+            
+            // 动画循环
+            animate: function() {
+                requestAnimationFrame(this.animate.bind(this));
+                
+                // 计算FPS
+                this.performance.frameCount++;
+                const currentTime = performance.now();
+                if (currentTime >= this.performance.lastTime + 1000) {
+                    this.performance.fps = (this.performance.frameCount * 1000) / (currentTime - this.performance.lastTime);
+                    this.performance.frameCount = 0;
+                    this.performance.lastTime = currentTime;
+                    
+                    // 每秒更新一次内存显示
+                    this.updateMemoryUsage();
+                }
+                
+                // 更新相机移动
+                this.updateMovement();
+                
+                // 更新坐标显示
+                this.updateCoordinateDisplay();
+                
+                // 渲染场景
+                this.renderer.render(this.scene, this.camera);
+            },
+            
+            // 更新移动
+            updateMovement: function() {
+                const delta = 0.016; // 假设60fps
+                
+                // 创建移动向量
+                const moveVector = new THREE.Vector3(0, 0, 0);
+                
+                // 按钮控制
+                if (this.moveState.forward) moveVector.z -= 1;
+                if (this.moveState.backward) moveVector.z += 1;
+                if (this.moveState.left) moveVector.x -= 1;
+                if (this.moveState.right) moveVector.x += 1;
+                if (this.moveState.up) moveVector.y += 1;
+                if (this.moveState.down) moveVector.y -= 1;
+                
+                // 归一化并应用移动
+                if (moveVector.length() > 0) {
+                    moveVector.normalize();
+                    
+                    // 根据相机方向计算移动
+                    const forward = new THREE.Vector3(0, 0, -1);
+                    const right = new THREE.Vector3(1, 0, 0);
+                    forward.applyQuaternion(this.camera.quaternion);
+                    right.applyQuaternion(this.camera.quaternion);
+                    forward.y = 0;
+                    right.y = 0;
+                    forward.normalize();
+                    right.normalize();
+                    
+                    // 计算最终移动方向
+                    const moveDirection = new THREE.Vector3();
+                    moveDirection.addScaledVector(forward, moveVector.z);
+                    moveDirection.addScaledVector(right, moveVector.x);
+                    
+                    // 垂直移动
+                    moveDirection.y += moveVector.y;
+                    
+                    // 应用移动
+                    this.camera.position.addScaledVector(moveDirection, this.config.moveSpeed * delta);
+                }
+            },
+            
+            // 更新坐标显示
+            updateCoordinateDisplay: function() {
+                const pos = this.camera.position;
+                document.getElementById('coordValue').textContent = 
+                    `(${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})`;
+            },
+            
+            // 更新内存使用显示
+            updateMemoryUsage: function() {
+                let memoryMB = 0;
+                
+                // 方法1：如果浏览器支持，使用performance.memory获取真实内存使用
+                if (performance && performance.memory) {
+                    memoryMB = performance.memory.usedJSHeapSize / (1024 * 1024);
+                } 
+                // 方法2：估算Three.js对象内存
+                else {
+                    // Three.js内存估算公式
+                    // 每个方块：几何体 (~1KB) + 材质 (~0.5KB) + Three.js开销 (~1KB)
+                    const bytesPerBlock = 2500; // 保守估计2.5KB/方块
+                    
+                    // 相机、灯光等其他Three.js对象的基础开销
+                    const baseMemory = 5 * 1024 * 1024; // 5MB基础开销
+                    
+                    const totalBytes = baseMemory + (this.blockCount * bytesPerBlock);
+                    memoryMB = totalBytes / (1024 * 1024);
+                }
+                
+                // 更新显示
+                const memoryElement = document.getElementById('memoryUsage');
+                if (memoryElement) {
+                    memoryElement.textContent = memoryMB.toFixed(2) + ' MB';
+                    
+                    // 添加颜色提示（内存过高时变红）
+                    if (memoryMB > 50) {
+                        memoryElement.style.color = '#ff6666';
+                    } else if (memoryMB > 20) {
+                        memoryElement.style.color = '#ffaa66';
+                    } else {
+                        memoryElement.style.color = '#8af'; // 恢复默认颜色
+                    }
+                }
+            },
+            
+            // 添加消息
+            addMessage: function(sender, text) {
+                const messageContainer = document.getElementById('messageContainer');
+                const message = document.createElement('div');
+                message.className = `message message-${sender === "系统" ? "system" : "player"}`;
+                message.textContent = `[${sender}] ${text}`;
+                
+                this.messages.push({ sender, text, time: Date.now() });
+                
+                // 限制消息数量
+                if (this.messages.length > this.maxMessages) {
+                    this.messages.shift();
+                    if (messageContainer.firstChild) {
+                        messageContainer.removeChild(messageContainer.firstChild);
+                    }
+                }
+                
+                messageContainer.appendChild(message);
+                messageContainer.scrollTop = messageContainer.scrollHeight;
+            },
+            
+            // 从面板发送消息/执行指令
+            sendMessageFromPanel: function() {
+                const input = document.getElementById('commandInput');
+                const text = input.value.trim();
+                
+                if (text === '') return;
+                
+                // 清空输入框
+                input.value = '';
+                
+                // 如果是命令
+                if (text.startsWith('/')) {
+                    this.executeCommand(text);
+                } else {
+                    // 普通消息
+                    this.addMessage("玩家", text);
+                }
+            },
+            
+            // 从底部发送消息/执行指令
+            sendMessageFromBottom: function() {
+                const input = document.getElementById('bottomCommandInput');
+                const text = input.value.trim();
+                
+                if (text === '') return;
+                
+                // 清空输入框
+                input.value = '';
+                
+                // 如果是命令
+                if (text.startsWith('/')) {
+                    this.executeCommand(text);
+                } else {
+                    // 普通消息
+                    this.addMessage("玩家", text);
+                }
+            },
+            
+            // 执行命令
+            executeCommand: function(command) {
+                const parts = command.split(' ');
+                const cmd = parts[0].toLowerCase();
+                
+                switch(cmd) {
+                    case '/help':
+                        this.addMessage("系统", "可用指令:");
+                        this.addMessage("系统", "/tp x y z - 传送到指定坐标");
+                        this.addMessage("系统", "/goto 0 0 0 - 返回世界中心");
+                        this.addMessage("系统", "/clear - 清空所有方块（初始方块除外）");
+                        this.addMessage("系统", "/time day|night - 切换时间（白天/夜晚）");
+                        this.addMessage("系统", "/list - 显示所有方块坐标");
+                        this.addMessage("系统", "/color r g b - 设置颜色 (0-255)");
+                        this.addMessage("系统", "/togglepanel - 切换控制面板显示/隐藏");
+                        this.addMessage("系统", "/fov 值 - 设置视野范围(30-120)");
+this.addMessage("系统", "/look 或 /view - 控制视角");
+this.addMessage("系统", "  /look - 显示当前视角角度");
+this.addMessage("系统", "  /look 角度 角度 - 设置视角(如: /look 45 20)");
+this.addMessage("系统", "  /lookreset - 重置视角到水平方向");
+this.addMessage("系统", "/genplane 宽 长 [高] [中心X] [中心Z] - 生成平面");
+    this.addMessage("系统", "/gencircle 半径 [高] [中心X] [中心Z] - 生成圆形平面");
+    this.addMessage("系统", "/stopgen - 停止生成");
+    this.addMessage("系统", "/clearrange 起始X 起始Z 宽 长 [高] - 清理矩形区域");
+    this.addMessage("系统", "/maxplane - 显示平面生成设置");
+    break;
+                        break;
+                        
+                       // 在 executeCommand 函数的 switch 语句中添加新的 case
+case '/genplane':
+case '/flat':
+    if (parts.length >= 3) {
+        const width = parseInt(parts[1]);
+        const length = parseInt(parts[2]);
+        const height = parts.length >= 4 ? parseInt(parts[3]) : 0;
+        const centerX = parts.length >= 5 ? parseInt(parts[4]) : 0;
+        const centerZ = parts.length >= 6 ? parseInt(parts[5]) : 0;
+        
+        if (width > 0 && length > 0) {
+            this.generatePlane(width, length, height, centerX, centerZ);
+        } else {
+            this.addMessage("系统", "用法: /genplane 宽度 长度 [高度] [中心X] [中心Z]");
+            this.addMessage("系统", "示例: /genplane 200 200 0 0 0  (生成200x200地面)");
+        }
+    } else {
+        this.addMessage("系统", "用法: /genplane 宽度 长度 [高度] [中心X] [中心Z]");
+        this.addMessage("系统", "或: /flat 宽度 长度 [高度] [中心X] [中心Z]");
+    }
+    break;
+    
+case '/mod':
+case '/mods':
+    if (parts.length === 1) {
+        this.addMessage("系统", "📦 MOD系统命令:");
+        this.addMessage("系统", "/mod list - 列出所有MOD");
+        this.addMessage("系统", "/mod reload - 重新加载MOD");
+        this.addMessage("系统", "/mod enable [id] - 启用MOD");
+        this.addMessage("系统", "/mod disable [id] - 禁用MOD");
+    } else if (parts[1] === 'list') {
+        if (window.txtModLoader) {
+            this.addMessage("系统", "已加载的MOD:");
+            for (const mod of window.txtModLoader.mods.values()) {
+                this.addMessage("系统", 
+                    `  ${mod.manifest.mod_name} (${mod.id}) - ${mod.manifest.description}`
+                );
+            }
+        }
+    } else if (parts[1] === 'reload') {
+        if (window.txtModLoader) {
+            window.txtModLoader.reloadAllMods();
+        }
+    } else if (parts[1] === 'enable' && parts[2]) {
+        if (window.txtModLoader) {
+            window.txtModLoader.toggleMod(parts[2], true);
+        }
+    } else if (parts[1] === 'disable' && parts[2]) {
+        if (window.txtModLoader) {
+            window.txtModLoader.toggleMod(parts[2], false);
+        }
+    }
+    break;
+
+
+
+
+
+
+
+
+case '/gencircle':
+    if (parts.length >= 2) {
+        const radius = parseInt(parts[1]);
+        const height = parts.length >= 3 ? parseInt(parts[2]) : 0;
+        const centerX = parts.length >= 4 ? parseInt(parts[3]) : 0;
+        const centerZ = parts.length >= 5 ? parseInt(parts[5]) : 0;
+        
+        if (radius > 0) {
+            this.generateCircle(radius, height, centerX, centerZ);
+        } else {
+            this.addMessage("系统", "用法: /gencircle 半径 [高度] [中心X] [中心Z]");
+        }
+    } else {
+        this.addMessage("系统", "用法: /gencircle 半径 [高度] [中心X] [中心Z]");
+    }
+    break;
+    
+case '/stopgen':
+    this.stopGeneration();
+    break;
+    
+case '/clearrange':
+    if (parts.length >= 5) {
+        const startX = parseInt(parts[1]);
+        const startZ = parseInt(parts[2]);
+        const width = parseInt(parts[3]);
+        const length = parseInt(parts[4]);
+        const height = parts.length >= 6 ? parseInt(parts[5]) : 0;
+        
+        if (width > 0 && length > 0) {
+            this.clearRectangle(startX, startZ, width, length, height);
+        } else {
+            this.addMessage("系统", "用法: /clearrange 起始X 起始Z 宽度 长度 [高度]");
+        }
+    } else {
+        this.addMessage("系统", "用法: /clearrange 起始X 起始Z 宽度 长度 [高度]");
+    }
+    break;
+    
+case '/maxplane':
+    this.addMessage("系统", `当前平面生成设置：`);
+    this.addMessage("系统", `最大初始尺寸: ${this.planeConfig.maxInitialSize}×${this.planeConfig.maxInitialSize}`);
+    this.addMessage("系统", `分块大小: ${this.planeConfig.chunkSize}×${this.planeConfig.chunkSize}`);
+    this.addMessage("系统", `生成延迟: ${this.planeConfig.generationDelay}ms (0=使用requestAnimationFrame)`);
+    break;
+
+                        
+case '/look':
+case '/view':
+    if (parts.length >= 3) {
+        const yaw = parseFloat(parts[1]);   // 水平角度
+        const pitch = parseFloat(parts[2]); // 垂直角度
+        
+        if (!isNaN(yaw) && !isNaN(pitch)) {
+            // 将角度转换为弧度
+            this.camera.rotation.y = THREE.MathUtils.degToRad(yaw);
+            
+            // 限制垂直视角范围
+            const maxPitch = 89; // 最大垂直角度
+            const minPitch = -89; // 最小垂直角度
+            const clampedPitch = Math.max(minPitch, Math.min(maxPitch, pitch));
+            
+            this.camera.rotation.x = THREE.MathUtils.degToRad(clampedPitch);
+            
+            this.addMessage("系统", `视角已设置为: 水平 ${yaw}°, 垂直 ${clampedPitch}°`);
+        } else {
+            this.addMessage("系统", "参数无效！请输入有效的角度值。");
+        }
+    } else if (parts.length === 1) {
+        // 显示当前视角
+        const currentYaw = THREE.MathUtils.radToDeg(this.camera.rotation.y);
+        const currentPitch = THREE.MathUtils.radToDeg(this.camera.rotation.x);
+        this.addMessage("系统", `当前视角: 水平 ${currentYaw.toFixed(1)}°, 垂直 ${currentPitch.toFixed(1)}°`);
+    } else {
+        this.addMessage("系统", "用法: /look [水平角度] [垂直角度] 或 /view [水平角度] [垂直角度]");
+    }
+    break;
+
+case '/lookreset':
+    this.camera.rotation.x = 0;
+    this.camera.rotation.y = 0;
+    this.addMessage("系统", "视角已重置到默认方向");
+    break;
+
+                    case '/tp':
+                        if (parts.length >= 4) {
+                            const x = parseFloat(parts[1]);
+                            const y = parseFloat(parts[2]);
+                            const z = parseFloat(parts[3]);
+                            
+                            if (!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+                                this.camera.position.set(x, y, z);
+                                this.addMessage("系统", `已传送到 (${x}, ${y}, ${z})`);
+                            } else {
+                                this.addMessage("系统", "坐标无效！");
+                            }
+                        } else {
+                            this.addMessage("系统", "用法: /tp x y z");
+                        }
+                        break;
+                        
+                    case '/goto':
+                        this.camera.position.set(5, 5, 5);
+                        this.camera.lookAt(0, 0, 0);
+                        this.addMessage("系统", "已返回世界中心");
+                        break;
+                        
+                    case '/clear':
+                        this.clearAllBlocks();
+                        break;
+                        
+                    case '/time':
+                        if (parts.length >= 2) {
+                            const time = parts[1].toLowerCase();
+                            if (time === 'day') {
+                                this.scene.background = new THREE.Color(0x87CEEB);
+                                this.addMessage("系统", "时间设置为白天");
+                            } else if (time === 'night') {
+                                this.scene.background = new THREE.Color(0x0a0a12);
+                                this.addMessage("系统", "时间设置为夜晚");
+                            } else {
+                                this.addMessage("系统", "用法: /time day|night");
+                            }
+                        }
+                        break;
+                        
+                    case '/list':
+                        this.addMessage("系统", `共有 ${this.blockCount} 个方块`);
+                        if (this.blockCount <= 20) {
+                            for (const [key] of this.blocks) {
+                                this.addMessage("系统", `方块: ${key}`);
+                            }
+                        } else {
+                            this.addMessage("系统", "方块太多，不显示具体坐标");
+                        }
+                        break;
+                        
+                    case '/color':
+                        if (parts.length >= 4) {
+                            const r = parseInt(parts[1]);
+                            const g = parseInt(parts[2]);
+                            const b = parseInt(parts[3]);
+                            
+                            if (r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255) {
+                                this.currentColor = { r, g, b };
+                                
+                                // 更新UI
+                                document.getElementById('rSlider').value = r;
+                                document.getElementById('gSlider').value = g;
+                                document.getElementById('bSlider').value = b;
+                                document.getElementById('rValue').textContent = r;
+                                document.getElementById('gValue').textContent = g;
+                                document.getElementById('bValue').textContent = b;
+                                
+                                const colorStr = `rgb(${r}, ${g}, ${b})`;
+                                document.getElementById('currentColorDisplay').style.backgroundColor = colorStr;
+                                
+                                this.addMessage("系统", `颜色设置为 RGB(${r}, ${g}, ${b})`);
+                            } else {
+                                this.addMessage("系统", "颜色值必须在 0-255 范围内");
+                            }
+                        } else {
+                            this.addMessage("系统", "用法: /color r g b (0-255)");
+                        }
+                        break;
+                        
+                    case '/togglepanel':
+                        this.toggleControlPanel();
+                        this.addMessage("系统", "已切换控制面板状态");
+                        break;
+                        
+                    case '/fov':
+                        if (parts.length >= 2) {
+                            const fov = parseInt(parts[1]);
+                            if (fov >= 30 && fov <= 120) {
+                                this.config.fov = fov;
+                                this.camera.fov = fov;
+                                this.camera.updateProjectionMatrix();
+                                document.getElementById('fovInput').value = fov;
+                                this.addMessage("系统", `视野范围设置为 ${fov} 度`);
+                            } else {
+                                this.addMessage("系统", "视野范围必须在 30-120 之间");
+                            }
+                        } else {
+                            this.addMessage("系统", "用法: /fov 值 (30-120)");
+                        }
+                        break;
+                        
+                    default:
+                        this.addMessage("系统", `未知命令: ${cmd}，输入 /help 查看可用命令`);
+                        break;
+                }
+            },
+            
+            // 窗口大小变化处理
+            onWindowResize: function() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            },
+            
+            // 画布点击事件
+            onCanvasClick: function(event) {
+                if (this.isTouchDevice) return;
+                
+                // 更新鼠标位置
+                this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+                
+                // 获取目标方块
+                const intersect = this.getTargetBlock();
+                
+                if (intersect) {
+                    // 获取放置位置并添加方块
+                    const pos = this.getPlacePosition(intersect);
+                    if (pos) {
+                        if (this.addBlock(pos.x, pos.y, pos.z)) {
+                            this.addMessage("系统", `在 (${pos.x}, ${pos.y}, ${pos.z}) 放置方块`);
+                        }
+                    }
+                }
+            },
+            
+            // 画布右键点击事件
+            onCanvasRightClick: function(event) {
+                event.preventDefault();
+                
+                if (this.isTouchDevice) return;
+                
+                // 更新鼠标位置
+                this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+                
+                // 获取目标方块
+                const intersect = this.getTargetBlock();
+                
+                if (intersect) {
+                    const pos = intersect.object.position;
+                    if (this.removeBlock(pos.x, pos.y, pos.z)) {
+                        this.addMessage("系统", `移除方块 (${pos.x}, ${pos.y}, ${pos.z})`);
+                    }
+                }
+            },
+            
+            // 鼠标按下事件
+            onMouseDown: function(event) {
+                if (event.button === 0) { // 左键
+                    this.moveState.forward = true;
+                } else if (event.button === 2) { // 右键
+                    this.moveState.backward = true;
+                }
+            },
+            
+            // 鼠标释放事件
+            onMouseUp: function(event) {
+                if (event.button === 0) {
+                    this.moveState.forward = false;
+                } else if (event.button === 2) {
+                    this.moveState.backward = false;
+                }
+            },
+            
+            // 鼠标移动事件
+            onMouseMove: function(event) {
+                if (!this.isPointerLocked) return;
+                
+                const movementX = event.movementX || 0;
+                const movementY = event.movementY || 0;
+                
+                // 更新相机视角
+                this.camera.rotation.y -= movementX * this.config.lookSensitivity;
+                this.camera.rotation.x -= movementY * this.config.lookSensitivity;
+                
+                // 限制上下视角
+                this.camera.rotation.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, this.camera.rotation.x));
+            },
+            
+            // 触摸开始事件
+            onTouchStart: function(event) {
+                // 防止多点触控干扰面板拖动
+                if (event.touches.length === 1) {
+                    // 单指触摸 - 可能是放置方块
+                    const touch = event.touches[0];
+                    this.mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
+                    this.mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
+                    
+                    this.touchStartTime = Date.now();
+                    this.touchStartX = touch.clientX;
+                    this.touchStartY = touch.clientY;
+                   // 记录触摸起始位置用于视角控制
+this.lastTouchX = touch.clientX;
+this.lastTouchY = touch.clientY;
+
+                    this.touchTimer = setTimeout(() => {
+                        // 长按 - 移除方块
+                        const intersect = this.getTargetBlock();
+                        if (intersect) {
+                            const pos = intersect.object.position;
+                            if (this.removeBlock(pos.x, pos.y, pos.z)) {
+                                this.addMessage("系统", `移除方块 (${pos.x}, ${pos.y}, ${pos.z})`);
+                            }
+                        }
+                    }, 500);
+                }
+            },
+            
+            // 触摸移动事件
+onTouchMove: function(event) {
+    // 取消长按检测
+    if (this.touchTimer) {
+        const touch = event.touches[0];
+        const dx = touch.clientX - this.touchStartX;
+        const dy = touch.clientY - this.touchStartY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        if (distance > 10) {
+            clearTimeout(this.touchTimer);
+            this.touchTimer = null;
+        }
+    }
+    
+    // 添加滑动屏幕调节视角功能
+    if (event.touches.length === 1) { // 单指滑动时才调节视角
+        const touch = event.touches[0];
+        
+        // 计算触摸移动距离
+        if (this.lastTouchX && this.lastTouchY) {
+            const deltaX = touch.clientX - this.lastTouchX;
+            const deltaY = touch.clientY - this.lastTouchY;
+            
+            // 使用与鼠标控制相同的灵敏度系数调节视角
+            // 注意：触摸控制的灵敏度可以调低一些，因为手指移动范围更大
+            const touchSensitivity = this.config.lookSensitivity * 0.5;
+            
+            // 更新相机视角（与鼠标控制逻辑一致）
+            this.camera.rotation.y -= deltaX * touchSensitivity;
+            this.camera.rotation.x -= deltaY * touchSensitivity;
+            
+            // 限制上下视角范围（与鼠标控制保持一致）
+            this.camera.rotation.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, this.camera.rotation.x));
+        }
+        
+        // 记录本次触摸位置，供下次计算使用
+        this.lastTouchX = touch.clientX;
+        this.lastTouchY = touch.clientY;
+    }
+    
+    event.preventDefault();
+},
+
+            
+            // 触摸结束事件
+            onTouchEnd: function(event) {
+                // 处理方块放置
+                if (this.touchTimer) {
+                    clearTimeout(this.touchTimer);
+                    this.touchTimer = null;
+                    
+                    // 如果是短按，放置方块
+                    if (this.touchStartTime && Date.now() - this.touchStartTime < 500) {
+                        const intersect = this.getTargetBlock();
+                        if (intersect) {
+                            const pos = this.getPlacePosition(intersect);
+                            if (pos && this.addBlock(pos.x, pos.y, pos.z)) {
+                                this.addMessage("系统", `在 (${pos.x}, ${pos.y}, ${pos.z}) 放置方块`);
+                            }
+                        }
+                    }
+                }
+                
+                this.touchStartTime = null;
+                this.lastTouchX = null;  // 清除触摸位置记录
+this.lastTouchY = null;  // 清除触摸位置记录
+
+            },
+            
+            // 键盘按下事件
+            onKeyDown: function(event) {
+                switch(event.code) {
+                    case 'KeyW':
+                        this.moveState.forward = true;
+                        break;
+                    case 'KeyA':
+                        this.moveState.left = true;
+                        break;
+                    case 'KeyS':
+                        this.moveState.backward = true;
+                        break;
+                    case 'KeyD':
+                        this.moveState.right = true;
+                        break;
+                    case 'KeyE':
+                    case 'Space':
+                        this.moveState.up = true;
+                        break;
+                    case 'KeyQ':
+                        this.moveState.down = true;
+                        break;
+                    case 'KeyP':
+                        // 切换控制面板
+                        this.toggleControlPanel();
+case 'KeyL':
+    // 显示当前视角角度
+    const currentYaw = THREE.MathUtils.radToDeg(this.camera.rotation.y);
+    const currentPitch = THREE.MathUtils.radToDeg(this.camera.rotation.x);
+    this.addMessage("系统", `当前视角: 水平 ${currentYaw.toFixed(1)}°, 垂直 ${currentPitch.toFixed(1)}°`);
+    break;
+case 'KeyO':
+    // 重置视角
+    this.camera.rotation.x = 0;
+    this.camera.rotation.y = 0;
+    this.addMessage("系统", "视角已重置 (快捷键O)");
+                        break;
+                }
+            },
+            
+            // 键盘释放事件
+            onKeyUp: function(event) {
+                switch(event.code) {
+                    case 'KeyW':
+                        this.moveState.forward = false;
+                        break;
+                    case 'KeyA':
+                        this.moveState.left = false;
+                        break;
+                    case 'KeyS':
+                        this.moveState.backward = false;
+                        break;
+                    case 'KeyD':
+                        this.moveState.right = false;
+                        break;
+                    case 'KeyE':
+                    case 'Space':
+                        this.moveState.up = false;
+                        break;
+                    case 'KeyQ':
+                        this.moveState.down = false;
+                        break;
+                }
+            },
+            
+            // 指针锁定变化事件
+            onPointerLockChange: function() {
+                this.isPointerLocked = document.pointerLockElement === this.renderer.domElement;
+            }
+        };
+        
+       // 页面加载完成后初始化游戏
+window.addEventListener('load', function() {
+    // 检查Three.js是否加载
+    if (typeof THREE === 'undefined') {
+        document.getElementById('loadingScreen').innerHTML = 
+            '<div style="color: #f88; text-align: center; padding: 20px;">无法加载Three.js库<br>请检查网络连接后刷新页面</div>';
+        return;
+    }
+    
+    // 检查ShapeMod是否加载
+    if (typeof ShapeMod === 'undefined') {
+        console.warn('ShapeMod MOD未加载，请确保shape_mod.js文件存在且路径正确');
+    }
+    
+    // 检查GravityPhysics是否加载
+    if (typeof GravityPhysics === 'undefined') {
+        console.warn('GravityPhysics MOD未加载，请确保gravity_physics_mod.js文件存在且路径正确');
+    }
+    
+    // 检查BlackHoleMod是否加载
+    if (typeof BlackHoleMod === 'undefined') {
+        console.warn('BlackHoleMod MOD未加载，请确保black_hole_mod.js文件存在且路径正确');
+    }
+    
+    // +++ 新增：检查AIAssistant是否加载 +++
+    if (typeof AIAssistant === 'undefined') {
+        console.warn('AIAssistant MOD未加载，请确保ai_assistant_mod.js文件存在且路径正确');
+    }
+    
+// +++ 新增：检查AIAutoChat是否加载 +++
+if (typeof AIAutoChat === 'undefined') {
+    console.warn('AIAutoChat MOD未加载，请确保ai_auto_chat_mod.js文件存在且路径正确');
+}
+
+// +++ 新增：检查AIVision是否加载 +++
+if (typeof AIVision === 'undefined') {
+    console.warn('AIVision MOD未加载，请确保ai_vision_mod.js文件存在且路径正确');
+}
+
+// 检查AIMultiverse是否加载
+if (typeof AIMultiverse === 'undefined') {
+    console.warn('AIMultiverse MOD未加载，请确保ai_multiverse_mod.js文件存在且路径正确');
+}
+
+// 检查crosshair是否加载
+if (typeof crosshair === 'undefined') {
+    console.warn('crosshair MOD未加载，请确保crosshair_mod.js文件存在且路径正确');
+}
+
+
+    try {
+        // 初始化游戏
+        InfiniteWorld.init();
+        
+        // +++ 关键：等待游戏完全初始化后激活MOD +++
+        setTimeout(() => {
+            // 激活形状MOD
+            if (typeof ShapeMod !== 'undefined' && ShapeMod.attachTo) {
+                ShapeMod.attachTo(InfiniteWorld);
+                console.log('形状MOD已成功附加到游戏世界');
+                InfiniteWorld.addMessage("系统", "形状修改器MOD已加载！输入 /shape 查看指令");
+            } else {
+                console.warn('ShapeMod MOD加载失败');
+                InfiniteWorld.addMessage("系统", "形状MOD加载失败，请检查控制台");
+            }
+            
+            // 激活引力物理MOD
+            if (typeof GravityPhysics !== 'undefined' && GravityPhysics.attachTo) {
+                GravityPhysics.attachTo(InfiniteWorld);
+                console.log('引力物理MOD已成功附加到游戏世界');
+                InfiniteWorld.addMessage("系统", "引力物理系统MOD已加载！输入 /physics 查看指令");
+            } else {
+                console.warn('GravityPhysics MOD加载失败');
+                InfiniteWorld.addMessage("系统", "引力物理MOD加载失败，请检查控制台");
+            }
+            
+            // 激活黑洞MOD
+            if (typeof BlackHoleMod !== 'undefined' && BlackHoleMod.attachTo) {
+                BlackHoleMod.attachTo(InfiniteWorld);
+                console.log('黑洞MOD已成功附加到游戏世界');
+                InfiniteWorld.addMessage("系统", "黑洞系统MOD已加载！输入 /bh 查看指令");
+            } else {
+                console.warn('BlackHoleMod MOD加载失败');
+                InfiniteWorld.addMessage("系统", "黑洞MOD加载失败，请检查控制台");
+            }
+            
+            // +++ 新增：激活AI助手MOD +++
+            if (typeof AIAssistant !== 'undefined' && AIAssistant.attachTo) {
+                AIAssistant.attachTo(InfiniteWorld);
+                console.log('AI助手MOD已成功附加到游戏世界');
+                InfiniteWorld.addMessage("系统", "AI智能助手MOD已加载！使用 /ai 命令与AI交互");
+            } else {
+                console.warn('AIAssistant MOD加载失败');
+                InfiniteWorld.addMessage("系统", "AI助手MOD加载失败，请检查控制台");
+            }
+            
+// +++ 新增：激活AI自对话扩展MOD +++
+if (typeof AIAutoChat !== 'undefined' && AIAutoChat.attachTo) {
+    AIAutoChat.attachTo(InfiniteWorld);
+    console.log('AI自对话扩展MOD已成功附加到游戏世界');
+    InfiniteWorld.addMessage("系统", "AI自对话扩展MOD已加载！使用 /autochat 命令控制自动对话");
+} else {
+    console.warn('AIAutoChat MOD加载失败');
+    InfiniteWorld.addMessage("系统", "AI自对话扩展MOD加载失败，请检查控制台");
+}
+
+// +++ 新增：激活AI视觉扩展MOD +++
+if (typeof AIVision !== 'undefined' && AIVision.attachTo) {
+    AIVision.attachTo(InfiniteWorld);
+    console.log('AI视觉扩展MOD已成功附加到游戏世界');
+    InfiniteWorld.addMessage("系统", "AI视觉扩展MOD已加载！使用 /vision 命令控制视觉AI");
+} else {
+    console.warn('AIVision MOD加载失败');
+    InfiniteWorld.addMessage("系统", "AI视觉扩展MOD加载失败，请检查控制台");
+}
+
+// +++ 新增：激活平行宇宙AI扩展MOD +++
+if (typeof AIMultiverse !== 'undefined' && AIMultiverse.attachTo) {
+    AIMultiverse.attachTo(InfiniteWorld);
+    console.log('平行宇宙AI扩展MOD已成功附加到游戏世界');
+    InfiniteWorld.addMessage("系统", "平行宇宙AI扩展MOD已加载！使用 /multiverse 命令控制平行宇宙AI");
+} else {
+    console.warn('AIMultiverse MOD加载失败');
+    InfiniteWorld.addMessage("系统", "平行宇宙AI扩展MOD加载失败，请检查控制台");
+}
+
+// +++ 游戏也会自动尝试激活您的内存优化MOD +++
+    if (typeof MemoryOptimizationMod !== 'undefined' && MemoryOptimizationMod.attachTo) {
+        MemoryOptimizationMod.attachTo(InfiniteWorld);
+        console.log('内存优化MOD已成功附加到游戏世界');
+        InfiniteWorld.addMessage("系统", "内存优化MOD已加载！输入 /memopt 查看指令");
+    } else {
+        console.warn('MemoryOptimizationMod MOD加载失败');
+        InfiniteWorld.addMessage("系统", "内存优化MOD加载失败，请检查控制台");
+    }
+
+
+ // +++ 新增：激活距离加载MOD +++
+    if (typeof DistanceLoadingMod !== 'undefined' && DistanceLoadingMod.attachTo) {
+        DistanceLoadingMod.attachTo(InfiniteWorld);
+        console.log('距离加载MOD已成功附加到游戏世界');
+        InfiniteWorld.addMessage("系统", "距离加载优化MOD已加载！输入 /distload 查看指令");
+    } else {
+        console.warn('DistanceLoadingMod MOD加载失败');
+        InfiniteWorld.addMessage("系统", "距离加载MOD加载失败，请检查控制台");
+    }
+    // +++ 新增结束 +++
+
+
+// +++ 新增：激活内存清理MOD +++
+    if (typeof MemoryCleanupMod !== 'undefined' && MemoryCleanupMod.attachTo) {
+        MemoryCleanupMod.attachTo(InfiniteWorld);
+        console.log('内存清理MOD已成功附加到游戏世界');
+        InfiniteWorld.addMessage("系统", "🧹 内存清理MOD已加载！解决材质内存泄漏问题");
+        InfiniteWorld.addMessage("系统", "输入 /memclean 查看可用指令");
+    } else {
+        console.warn('MemoryCleanupMod MOD加载失败');
+        InfiniteWorld.addMessage("系统", "内存清理MOD加载失败，请检查控制台");
+    }
+    // +++ 新增结束 +++
+
+// +++ 新增：激活3D模型导入MOD +++
+    if (typeof ModelImportMod !== 'undefined' && ModelImportMod.attachTo) {
+        ModelImportMod.attachTo(InfiniteWorld);
+        console.log('3D模型导入MOD已成功附加到游戏世界');
+        InfiniteWorld.addMessage("系统", "📦 3D模型导入MOD已加载！");
+        InfiniteWorld.addMessage("系统", "支持格式: OBJ, GLTF/GLB, FBX, STL, DAE");
+        InfiniteWorld.addMessage("系统", "输入 /import 查看可用指令");
+    } else {
+        console.warn('ModelImportMod MOD加载失败');
+        InfiniteWorld.addMessage("系统", "3D模型导入MOD加载失败，请检查控制台");
+    }
+    // +++ 新增结束 +++
+
+// 初始化几何体工坊MOD
+            if (typeof GeometryFactoryMod !== 'undefined') {
+                GeometryFactoryMod.attachTo(InfiniteWorld);
+                console.log('几何体工坊MOD初始化成功');
+            } else {
+                console.error('几何体工坊MOD未加载，请检查文件引用');
+            }
+
+// +++ 新增：激活TXT-MOD加载器 +++
+    if (typeof TXTModLoader !== 'undefined') {
+        const txtModLoader = new TXTModLoader();
+        txtModLoader.init(InfiniteWorld);
+        console.log('TXT-MOD加载器已成功初始化');
+    } else {
+        console.warn('TXTModLoader MOD加载失败');
+        InfiniteWorld.addMessage("系统", "TXT-MOD加载失败，请检查控制台");
+    }
+    // +++ 新增结束 +++
+    
+
+
+        }, 1000); // 等待1秒确保游戏完全初始化
+        
+    } catch (initError) {
+        console.error('游戏初始化失败:', initError);
+        document.getElementById('loadingScreen').innerHTML = 
+            '<div style="color: #ffaa66; text-align: center; padding: 20px;">' +
+            '<h3>初始化错误</h3>' +
+            '游戏引擎启动失败。<br>' +
+            '错误信息: ' + initError.message + '<br>' +
+            '<button onclick="window.location.reload()" style="margin-top: 15px; padding: 10px 20px; background: #4a6fff; color: white; border: none; border-radius: 8px; cursor: pointer;">刷新重试</button>' +
+            '</div>';
+    }
+});
+
+
+
+        // 防止上下文菜单
+        document.addEventListener('contextmenu', function(e) {
+            if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+            }
+        });
+
+
+
+
+
+    </script>
+</body>
+</html>
